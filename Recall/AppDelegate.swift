@@ -6,11 +6,16 @@
 //
 
 import UIKit
+import SwiftData
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
 
-
+    let modelContainer: ModelContainer = {
+        let schema = Schema([Flashcard.self, ReviewLog.self])
+        let config = ModelConfiguration(schema: schema)
+        return try! ModelContainer(for: schema, configurations: [config])
+    }()
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         // Override point for customization after application launch.
