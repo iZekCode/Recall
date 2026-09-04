@@ -16,6 +16,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         let config = ModelConfiguration(schema: schema)
         return try! ModelContainer(for: schema, configurations: [config])
     }()
+    
+    lazy var cardRepository = CardRepository(modelContext: modelContainer.mainContext)
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         // Override point for customization after application launch.
