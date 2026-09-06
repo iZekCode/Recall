@@ -33,7 +33,7 @@ class ViewController: UIViewController {
     @objc private func createCardTapped() {
         guard let appDelegate = UIApplication.shared.delegate as? AppDelegate else { return }
         let createCardVC = CreateCardViewController()
-        createCardVC.viewModel = CreateCardViewModel(dictionaryService: DictionaryService(), cardRepository: appDelegate.cardRepository)
+        createCardVC.viewModel = CreateCardViewModel(dictionaryService: appDelegate.dictionaryService, cardRepository: appDelegate.cardRepository)
         navigationController?.pushViewController(createCardVC, animated: true)
     }
 }

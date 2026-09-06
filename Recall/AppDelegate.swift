@@ -18,6 +18,13 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }()
     
     lazy var cardRepository = CardRepository(modelContext: modelContainer.mainContext)
+    
+    lazy var dictionaryService: DictionaryServiceProtocol = DictionaryService(
+        apiKeys: MeriamWebsterAPIKeys (
+            learnersDictionaryKey: "5bbd22d0-dfb4-41ff-944d-c8f895f8cb9c",
+            collegiateThesaurusKey: "18b582af-551f-4a79-845b-bc9e5b39300d"
+        )
+    )
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         // Override point for customization after application launch.
