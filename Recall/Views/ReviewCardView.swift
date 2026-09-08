@@ -29,6 +29,8 @@ final class ReviewCardView: UIView {
     private var isShowingBack = false
     private var frontText = ""
     private var backText = ""
+    private var frontPlaceholder = "Your word"
+    private var backPlaceholder = "The definition will appear here"
     private var panGesture: UIPanGestureRecognizer!
     private var swipeThreshold: CGFloat = 120
     
@@ -37,6 +39,7 @@ final class ReviewCardView: UIView {
         setupViews()
         setupConstraints()
         setupGestures()
+        applyFace(animated: false)
     }
     
     required init?(coder: NSCoder) {
@@ -44,11 +47,13 @@ final class ReviewCardView: UIView {
         setupViews()
         setupConstraints()
         setupGestures()
+        applyFace(animated: false)
     }
     
     private func setupViews() {
         cardContainer.layer.cornerRadius = 24
         cardContainer.layer.masksToBounds = true
+        cardContainer.backgroundColor = .systemBlue
         cardContainer.translatesAutoresizingMaskIntoConstraints = false
         addSubview(cardContainer)
         
@@ -65,7 +70,6 @@ final class ReviewCardView: UIView {
         labelStack.addArrangedSubview(sideLabel)
         labelStack.addArrangedSubview(indexLabel)
         
-        contentLabel.font = .systemFont(ofSize: 24, weight: .bold)
         contentLabel.textColor = .white
         contentLabel.numberOfLines = 0
         contentLabel.lineBreakMode = .byWordWrapping
@@ -96,6 +100,8 @@ final class ReviewCardView: UIView {
             contentLabel.leadingAnchor.constraint(equalTo: cardContainer.leadingAnchor, constant: 24),
             contentLabel.trailingAnchor.constraint(equalTo: cardContainer.trailingAnchor, constant: -24),
             contentLabel.centerYAnchor.constraint(equalTo: cardContainer.centerYAnchor),
+//            contentLabel.topAnchor.constraint(equalTo: labelStack.bottomAnchor, constant: 16),
+//            contentLabel.bottomAnchor.constraint(equalTo: hintLabel.topAnchor, constant: -16),
             
             hintLabel.bottomAnchor.constraint(equalTo: cardContainer.bottomAnchor, constant: -20),
             hintLabel.centerXAnchor.constraint(equalTo: cardContainer.centerXAnchor)
@@ -113,9 +119,32 @@ final class ReviewCardView: UIView {
         backText = back
         isShowingBack = false
         indexLabel.text = "\(index + 1)/\(total)"
+        indexLabel.isHidden = false
+        panGesture.isEnabled = true
         applyFace(animated: false)
         transform = .identity
         alpha = 1
+    }
+    
+    func configureForPreview() {
+        frontText = ""
+        backText = ""
+        isShowingBack = false
+        indexLabel.isHidden = true
+        panGesture.isEnabled = false
+        applyFace(animated: false)
+    }
+    
+    func updateFront(_ text: String) {
+        frontText = text
+        guard !isShowingBack else { return }
+        applyFace(animated: false)
+    }
+    
+    func updateBack(_ text: String) {
+        backText = text
+        guard isShowingBack else { return }
+        applyFace(animated: false)
     }
     
     func flip() {
@@ -132,19 +161,26 @@ final class ReviewCardView: UIView {
             guard let self else { return }
             if self.isShowingBack {
                 self.sideLabel.text = "Definition"
-                self.contentLabel.text = self.backText
+                self.contentLabel.text = self.backText.isEmpty ? self.backPlaceholder : self.backText
+                self.contentLabel.font = .systemFont(ofSize: 18, weight: .semibold)
                 self.cardContainer.backgroundColor = UIColor.systemGreen.withAlphaComponent(0.85)
             } else {
                 self.sideLabel.text = "Word"
-                self.contentLabel.text = self.frontText
+                self.contentLabel.text = self.frontText.isEmpty ? self.frontPlaceholder : self.frontText
+                self.contentLabel.font = .systemFont(ofSize: 28, weight: .bold)
                 self.cardContainer.backgroundColor = .systemBlue
             }
+            self.contentLabel.alpha = self.currentTextIsPlaceholder ? 0.55 : 1
         }
         if animated {
             UIView.transition(with: cardContainer, duration: 0.25, options: .transitionFlipFromLeft, animations: updates)
         } else {
             updates()
         }
+    }
+    
+    private var currentTextIsPlaceholder: Bool {
+        isShowingBack ? backText.isEmpty : frontText.isEmpty
     }
     
     @objc private func handleTap() {
