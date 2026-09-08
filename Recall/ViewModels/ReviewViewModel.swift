@@ -7,10 +7,15 @@
 
 import Foundation
 
+struct ReviewCardState {
+    let card: Flashcard
+    let currentIndex: Int
+    let totalCount: Int
+}
+
 enum ReviewState {
     case loading
-    case showingFront(Flashcard)
-    case showingBack(Flashcard)
+    case reviewing(ReviewCardState)
     case empty
     case finished
 }
@@ -18,54 +23,53 @@ enum ReviewState {
 @MainActor
 final class ReviewViewModel {
     private let cardRepository: CardRepositoryProtocol
-    private var dueCards: [Flashcard] = []
+    private var cards: [Flashcard] = []
+    private var currentIndex = 0
     
     var onStateChange: ((ReviewState) -> Void)?
-    
-    private(set) var state: ReviewState = .loading {
-        didSet { onStateChange?(state) }
-    }
     
     init(cardRepository: CardRepositoryProtocol) {
         self.cardRepository = cardRepository
     }
     
-    func loadDueCards() {
-        state = .loading
-        dueCards = (try? cardRepository.fetchDueCards()) ?? []
-        presentCurrentCard()
+    func start() {
+        onStateChange?(.loading)
+        do {
+            cards = try cardRepository.fetchDueCards()
+            currentIndex = 0
+            emitCurrentState()
+        } catch {
+            onStateChange?(.empty)
+        }
     }
     
-    func revealAnswer() {
-        guard case .showingFront(let card) = state else { return }
-        state = .showingBack(card)
-    }
-    
-    func submitReview(wasCorrect: Bool) {
-        guard case .showingBack(let card) = state else { return }
-        
+    func submitReview(isCorrect: Bool) {
+        guard currentIndex < cards.count else { return }
+        let card = cards[currentIndex]
+        let quality = isCorrect ? 4 : 1
         let result = SM2Engine.schedule(
-            quality: wasCorrect ? 4 : 2,
+            quality: quality,
             easeFactor: card.easeFactor,
             interval: card.interval,
             repetitions: card.repetitions
         )
-        
-        try? cardRepository.applyReviewResult(result, to: card, quality: wasCorrect ? 4 : 2)
-        
-        dueCards.removeFirst()
-        presentCurrentCard()
+        do {
+            try cardRepository.applyReviewResult(result, to: card, quality: quality)
+        } catch {
+            print("Failed to save review result: \(error)")
+        }
+        currentIndex += 1
+        emitCurrentState()
     }
     
-    func presentCurrentCard() {
-        guard let firstCard = dueCards.first else {
-            if case .loading = state {
-                state = .empty // from beginning, there's no due card (prev state = loading)
-            } else {
-                state = .finished // all due cards have been presented (prev state = showingBack(lastCard))
-            }
-            return
+    func emitCurrentState() {
+        if cards.isEmpty {
+            onStateChange?(.empty)
+        } else if currentIndex >= cards.count {
+            onStateChange?(.finished)
+        } else {
+            let state = ReviewCardState(card: cards[currentIndex], currentIndex: currentIndex, totalCount: cards.count)
+            onStateChange?(.reviewing(state))
         }
-        state = .showingFront(firstCard)
     }
 }

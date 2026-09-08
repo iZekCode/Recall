@@ -8,13 +8,12 @@
 import UIKit
 
 final class ReviewViewController: UIViewController {
-    private let loadingIndicator = UIActivityIndicatorView(style: .large)
-    private let statusLabel = UILabel()
-    private let wordLabel = UILabel()
-    private let answerLabel = UILabel()
-    private let revealButton = UIButton(type: .system)
+    private let cardView = ReviewCardView()
+    private let wrongButton = UIButton(type: .system)
+    private let flipButton = UIButton(type: .system)
     private let correctButton = UIButton(type: .system)
-    private let incorrectButton = UIButton(type: .system)
+    private let buttonStack = UIStackView()
+    private let emptyLabel = UILabel()
     
     var viewModel: ReviewViewModel!
     
@@ -24,126 +23,120 @@ final class ReviewViewController: UIViewController {
         view.backgroundColor = .systemBackground
         setupViews()
         setupConstraints()
-        viewModel.onStateChange = { [weak self] state in
-            self?.render(state)
-        }
-        viewModel.loadDueCards()
+        bindViewModel()
+        viewModel.start()
     }
     
     private func setupViews() {
-        loadingIndicator.hidesWhenStopped = true
-        loadingIndicator.translatesAutoresizingMaskIntoConstraints = false
+        cardView.delegate = self
+        cardView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(cardView)
         
-        statusLabel.font = .preferredFont(forTextStyle: .title2)
-        statusLabel.textAlignment = .center
-        statusLabel.numberOfLines = 0
-        statusLabel.isHidden = true
-        statusLabel.translatesAutoresizingMaskIntoConstraints = false
+        configureIconButton(wrongButton, systemName: "xmark", tint: .systemRed, background: .white)
+        configureIconButton(flipButton, systemName: "rectangle.2.swap", tint: .label, background: .secondarySystemBackground)
+        configureIconButton(correctButton, systemName: "checkmark", tint: .systemGreen, background: .white)
         
-        wordLabel.font = .preferredFont(forTextStyle: .largeTitle)
-        wordLabel.textAlignment = .center
-        wordLabel.numberOfLines = 0
-        wordLabel.translatesAutoresizingMaskIntoConstraints = false
+        wrongButton.addTarget(self, action: #selector(wrongTapped), for: .touchUpInside)
+        flipButton.addTarget(self, action: #selector(flipTapped), for: .touchUpInside)
+        correctButton.addTarget(self, action: #selector(correctTapped), for: .touchUpInside)
         
-        answerLabel.font = .preferredFont(forTextStyle: .body)
-        answerLabel.textAlignment = .center
-        answerLabel.numberOfLines = 0
-        answerLabel.isHidden = true
-        answerLabel.translatesAutoresizingMaskIntoConstraints = false
+        buttonStack.axis = .horizontal
+        buttonStack.distribution = .equalCentering
+        buttonStack.alignment = .center
+        buttonStack.translatesAutoresizingMaskIntoConstraints = false
+        [wrongButton, flipButton, correctButton].forEach { buttonStack.addArrangedSubview($0) }
+        view.addSubview(buttonStack)
         
-        revealButton.setTitle("Show Answer", for: .normal)
-        revealButton.addTarget(self, action: #selector(revealButtonTapped), for: .touchUpInside)
-        revealButton.translatesAutoresizingMaskIntoConstraints = false
-        
-        correctButton.setTitle("Correct", for: .normal)
-        correctButton.addTarget(self, action: #selector(correctButtonTapped), for: .touchUpInside)
-        correctButton.isHidden = true
-        correctButton.translatesAutoresizingMaskIntoConstraints = false
-        
-        incorrectButton.setTitle("Incorrect", for: .normal)
-        incorrectButton.addTarget(self, action: #selector(incorrectButtonTapped), for: .touchUpInside)
-        incorrectButton.setTitleColor(.systemRed, for: .normal)
-        incorrectButton.isHidden = true
-        incorrectButton.translatesAutoresizingMaskIntoConstraints = false
-        
-        [loadingIndicator, statusLabel, wordLabel, answerLabel, revealButton, correctButton, incorrectButton] .forEach {
-            view.addSubview($0)
-        }
+        emptyLabel.text = "No cards due for review"
+        emptyLabel.font = .preferredFont(forTextStyle: .body)
+        emptyLabel.textColor = .secondaryLabel
+        emptyLabel.textAlignment = .center
+        emptyLabel.isHidden = true
+        emptyLabel.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(emptyLabel)
+    }
+    
+    private func configureIconButton(_ button: UIButton, systemName: String, tint: UIColor, background: UIColor) {
+        var config = UIButton.Configuration.filled()
+        config.image = UIImage(systemName: systemName)
+        config.baseForegroundColor = tint
+        config.baseBackgroundColor = background
+        config.cornerStyle = .capsule
+        config.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 22, weight: .semibold)
+        button.configuration = config
+        button.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            button.widthAnchor.constraint(equalToConstant: 64),
+            button.heightAnchor.constraint(equalToConstant: 64)
+        ])
     }
     
     private func setupConstraints() {
         NSLayoutConstraint.activate([
-            loadingIndicator.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            loadingIndicator.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            cardView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 24),
+            cardView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 20),
+            cardView.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20),
+            cardView.bottomAnchor.constraint(equalTo: buttonStack.topAnchor, constant: -32),
             
-            statusLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            statusLabel.centerYAnchor.constraint(equalTo: view.centerYAnchor),
-        
-            wordLabel.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 24),
-            wordLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 24),
-            wordLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -24),
+            buttonStack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 40),
+            buttonStack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -40),
+            buttonStack.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -24),
             
-            answerLabel.topAnchor.constraint(equalTo: wordLabel.bottomAnchor, constant: 24),
-            answerLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 24),
-            answerLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -24),
-            
-            revealButton.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -40),
-            revealButton.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            
-            incorrectButton.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -40),
-            incorrectButton.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 40),
-            
-            correctButton.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -40),
-            correctButton.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -40)
+            emptyLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            emptyLabel.centerYAnchor.constraint(equalTo: view.centerYAnchor)
         ])
     }
     
-    @objc private func revealButtonTapped() {
-        viewModel.revealAnswer()
-    }
-    
-    @objc private func correctButtonTapped() {
-        viewModel.submitReview(wasCorrect: true)
-    }
-    
-    @objc private func incorrectButtonTapped() {
-        viewModel.submitReview(wasCorrect: false)
+    private func bindViewModel() {
+        viewModel.onStateChange = { [weak self] state in
+            self?.render(state)
+        }
     }
     
     private func render(_ state: ReviewState) {
-        loadingIndicator.stopAnimating()
-        statusLabel.isHidden = true
-        wordLabel.isHidden = false
-        revealButton.isHidden = true
-        answerLabel.isHidden = true
-        correctButton.isHidden = true
-        incorrectButton.isHidden = true
-        
         switch state {
         case .loading:
-            wordLabel.isHidden = true
-            loadingIndicator.startAnimating()
+            break
         
-        case .showingFront(let card):
-            wordLabel.text = card.front
-            revealButton.isHidden = false
-            
-        case .showingBack(let card):
-            wordLabel.text = card.front
-            answerLabel.text = card.back
-            answerLabel.isHidden = false
-            correctButton.isHidden = false
-            incorrectButton.isHidden = false
+        case .reviewing(let cardState):
+            emptyLabel.isHidden = true
+            cardView.isHidden = false
+            buttonStack.isHidden = false
+            cardView.configure(
+                front: cardState.card.front,
+                back: cardState.card.back,
+                index: cardState.currentIndex,
+                total: cardState.totalCount)
             
         case .empty:
-            wordLabel.isHidden = true
-            statusLabel.text = "No cards in review"
-            statusLabel.isHidden = false
+            cardView.isHidden = true
+            buttonStack.isHidden = true
+            emptyLabel.isHidden = false
             
         case .finished:
-            wordLabel.isHidden = true
-            statusLabel.text = "Review complete!"
-            statusLabel.isHidden = false
+            navigationController?.popViewController(animated: true)
         }
+    }
+    
+    @objc private func wrongTapped() {
+        cardView.animateSwipe(direction: .left) { [weak self] in
+            self?.viewModel.submitReview(isCorrect: false)
+        }
+    }
+    
+    @objc private func correctTapped() {
+        cardView.animateSwipe(direction: .right) { [weak self] in
+            self?.viewModel.submitReview(isCorrect: true)
+        }
+    }
+    
+    @objc private func flipTapped() {
+        cardView.flip()
+    }
+}
+
+extension ReviewViewController: ReviewCardViewDelegate {
+    func reviewCardView(_ cardView: ReviewCardView, didSwipe direction: ReviewSwipeDirection) {
+        viewModel.submitReview(isCorrect: direction == .right)
     }
 }

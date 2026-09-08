@@ -19,10 +19,10 @@ extension WordDefinition {
     var formattedForCardBack: String {
         var text = "(\(partOfSpeech)) \(definition)"
         if let example {
-            text += "\n\nExample: \(example)"
+            text += "\n\nExample:\n\(example)"
         }
         if let synonyms, !synonyms.isEmpty {
-            text += "\n\nSynonyms: \(synonyms.joined(separator: ", "))"
+            text += "\n\nSynonyms:\n\(synonyms.joined(separator: ", "))"
         }
         return text
     }
