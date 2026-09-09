@@ -7,6 +7,11 @@
 
 import Foundation
 
+enum CardFormMode {
+    case create
+    case edit(Flashcard)
+}
+
 enum CreateCardState {
     case idle
     case loading
@@ -22,6 +27,7 @@ enum CreateCardError: Error {
 final class CreateCardViewModel {
     private let dictionaryService: DictionaryServiceProtocol
     private let cardRepository: CardRepositoryProtocol
+    private let mode: CardFormMode
     
     // binding ke ViewController
     var onStateChange: ((CreateCardState) -> Void)?
@@ -31,9 +37,15 @@ final class CreateCardViewModel {
         didSet { onStateChange?(state) }
     }
     
-    init(dictionaryService: DictionaryServiceProtocol, cardRepository: CardRepositoryProtocol) {
+    init(dictionaryService: DictionaryServiceProtocol, cardRepository: CardRepositoryProtocol, mode: CardFormMode = .create) {
         self.dictionaryService = dictionaryService
         self.cardRepository = cardRepository
+        self.mode = mode
+    }
+    
+    var editingCard: Flashcard? {
+        if case .edit(let card) = mode { return card }
+        return nil
     }
     
     func fetchDefinition(for word: String) {
@@ -63,6 +75,12 @@ final class CreateCardViewModel {
         guard !trimmedFront.isEmpty, !trimmedBack.isEmpty else {
             throw CreateCardError.emptyFields
         }
-        try cardRepository.saveNewCard(front: trimmedFront, back: trimmedBack)
+        
+        switch mode {
+        case .create:
+            try cardRepository.saveNewCard(front: trimmedFront, back: trimmedBack)
+        case .edit(let card):
+            try cardRepository.updateCard(card, front: trimmedFront, back: trimmedBack)
+        }
     }
 }

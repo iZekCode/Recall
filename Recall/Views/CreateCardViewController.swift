@@ -32,12 +32,12 @@ final class CreateCardViewController: UIViewController {
     
     override func viewDidLoad() {
         super.viewDidLoad()
-        title = "New card"
         view.backgroundColor = .systemBackground
         setupViews()
         setupConstraints()
         setupKeyboardHandling()
         previewCard.configureForPreview()
+        applyMode()
         updateSaveButtonState()
         viewModel.onStateChange = { [weak self] state in
             self?.render(state)
@@ -193,6 +193,20 @@ final class CreateCardViewController: UIViewController {
             saveButton.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20),
             saveButtonBottomConstraint
         ])
+    }
+    
+    private func applyMode() {
+        guard let card = viewModel.editingCard else {
+            title = "New card"
+            return
+        }
+        title = "Edit card"
+        saveButton.configuration?.title = "Save changes"
+        frontTextField.text = card.front
+        backTextView.text = card.back
+        backPlaceholderLabel.isHidden = true
+        previewCard.updateFront(card.front)
+        previewCard.updateBack(card.back)
     }
     
     private func setupKeyboardHandling() {
