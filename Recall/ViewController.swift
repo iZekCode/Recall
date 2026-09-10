@@ -123,11 +123,10 @@ class ViewController: UIViewController {
         navigationController?.pushViewController(allCardsVC, animated: true)
     }
     
-    private func editCard(_ card: Flashcard) {
-        guard let appDelegate = UIApplication.shared.delegate as? AppDelegate else { return }
-        let editVC = CreateCardViewController()
-        editVC.viewModel = CreateCardViewModel(dictionaryService: appDelegate.dictionaryService, cardRepository: appDelegate.cardRepository, mode: .edit(card))
-        navigationController?.pushViewController(editVC, animated: true)
+    private func showDetail(_ card: Flashcard) {
+        let detailVC = CardDetailViewController()
+        detailVC.viewModel = CardDetailViewModel(card: card)
+        navigationController?.pushViewController(detailVC, animated: true)
     }
     
     private func render(_ state: HomeState) {
@@ -186,7 +185,7 @@ extension ViewController: UITableViewDelegate {
     
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
-        editCard(recentCards[indexPath.row])
+        showDetail(recentCards[indexPath.row])
     }
     
     func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
